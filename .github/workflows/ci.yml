@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Testes
+        run: npm test
+
+      - name: Build e smoke test da CLI
+        run: |
+          npm run build
+          node dist/bin.js suggest . > /tmp/AGENTS.md
+          test "$(wc -l < /tmp/AGENTS.md)" -lt 60
+
+      - name: Validar specs OpenSpec
+        env:
+          OPENSPEC_TELEMETRY: "0"
+        run: |
+          npm i -g @fission-ai/openspec@2.2.0
+          openspec validate --all --strict
