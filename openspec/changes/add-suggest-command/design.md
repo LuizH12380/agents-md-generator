@@ -22,11 +22,13 @@ Ver proposal.md (Why). A ferramenta é uma CLI Node 22 sem dependências de runt
   `Finding = { stack?, commands?, conventions? }`. `RepoContext` expõe leitura de
   arquivos relativa à raiz e `gitLog()` injetável — testes passam um log falso em vez
   de criar repositórios git dentro das fixtures.
-- **Ordem fixa**: detectores rodam numa lista estática; comandos são ordenados por
-  rótulo (Instalar, Build, Testes, Lint, Formatação, Typecheck) e deduplicados pelo
-  texto do comando. Nada depende de ordem de `readdir` sem ordenação explícita.
-- **Limites por seção** (stack ≤ 6, comandos ≤ 10, pastas ≤ 10, convenções ≤ 8)
-  garantem o teto de linhas mesmo em repositórios grandes.
+- **Ordem fixa**: detectores rodam numa lista estática (Makefile primeiro, por ser a
+  interface canônica quando existe); comandos são deduplicados pelo texto e agrupados
+  em **uma linha por rótulo** (Instalar, Build, Testes, Lint, Formatação, Typecheck,
+  Todos os checks, Executar). Nada depende de ordem de `readdir` sem ordenação.
+- **Limites por seção** (stack ≤ 5, pastas ≤ 8, convenções ≤ 6, comandos ≤ 8 linhas
+  pelo agrupamento) garantem o teto de linhas mesmo em repositórios grandes; o excesso
+  vira uma linha "… e mais N".
 - **Conventional Commits**: considerados adotados quando ≥ 60% dos últimos 50 assuntos
   de commit casam com `tipo(escopo)?!?: descrição`, com pelo menos 5 commits.
 - **Gerenciador de pacotes Node** inferido pelo lockfile (pnpm > yarn > bun > npm).
