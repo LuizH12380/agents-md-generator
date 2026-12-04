@@ -1,0 +1,41 @@
+{
+  "name": "agents-md-generator",
+  "version": "0.1.0",
+  "description": "CLI que lê um repositório local e sugere um AGENTS.md enxuto (context engineering para agentes de código).",
+  "type": "module",
+  "bin": {
+    "agents-md": "dist/bin.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "test": "vitest run",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [
+    "agents-md",
+    "claude-md",
+    "context-engineering",
+    "cli",
+    "ai-agents"
+  ],
+  "author": "Luiz Henrique de Jesus",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/LuizH12380/agents-md-generator.git"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "@types/node": "22.20.7",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  }
+}
