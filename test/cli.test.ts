@@ -1,0 +1,96 @@
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { run } from "../src/cli.js";
+import { fixturePath } from "./helpers.js";
+
+function capture() {
+  const io = { out: "", err: "" };
+  return {
+    io,
+    streams: {
+      stdout: (s: string) => {
+        io.out += s;
+      },
+      stderr: (s: string) => {
+        io.err += s;
+      },
+    },
+  };
+}
+
+function tmpCopy(name: string): string {
+  const dir = mkdtempSync(join(tmpdir(), "agents-md-"));
+  cpSync(fixturePath(name), dir, { recursive: true });
+  return dir;
+}
+
+describe("agents-md suggest", () => {
+  it("imprime a sugestão no stdout sem criar arquivos", () => {
+    const dir = tmpCopy("node-ts-app");
+    const before = readdirSync(dir).sort();
+    const { io, streams } = capture();
+    expect(run(["suggest", dir], streams)).toBe(0);
+    expect(io.out).toContain("pnpm test");
+    expect(io.out).toContain("TypeScript");
+    expect(readdirSync(dir).sort()).toEqual(before);
+  });
+
+  it("retorna 2 para caminho inexistente", () => {
+    const { io, streams } = capture();
+    expect(run(["suggest", "./nao-existe-xyz"], streams)).toBe(2);
+    expect(io.err).toMatch(/nao-existe-xyz/);
+  });
+
+  it("retorna 2 para comando desconhecido", () => {
+    const { streams } = capture();
+    expect(run(["gerar", "."], streams)).toBe(2);
+  });
+
+  it("--help imprime o uso e retorna 0", () => {
+    const { io, streams } = capture();
+    expect(run(["--help"], streams)).toBe(0);
+    expect(io.out).toContain("agents-md suggest");
+  });
+
+  it("--write cria AGENTS.md quando não existe", () => {
+    const dir = tmpCopy("go-service");
+    const { streams } = capture();
+    expect(run(["suggest", dir, "--write"], streams)).toBe(0);
+    expect(readFileSync(join(dir, "AGENTS.md"), "utf8")).toContain("go test ./...");
+  });
+
+  it("--write não sobrescreve AGENTS.md existente", () => {
+    const dir = tmpCopy("go-service");
+    writeFileSync(join(dir, "AGENTS.md"), "original\n");
+    const { io, streams } = capture();
+    expect(run(["suggest", dir, "--write"], streams)).toBe(1);
+    expect(readFileSync(join(dir, "AGENTS.md"), "utf8")).toBe("original\n");
+    expect(io.err).toContain("--force");
+  });
+
+  it("--write --force sobrescreve", () => {
+    const dir = tmpCopy("go-service");
+    writeFileSync(join(dir, "AGENTS.md"), "original\n");
+    const { streams } = capture();
+    expect(run(["suggest", dir, "--write", "--force"], streams)).toBe(0);
+    expect(readFileSync(join(dir, "AGENTS.md"), "utf8")).toContain("go test ./...");
+  });
+
+  it("--claude cria CLAUDE.md que só importa o AGENTS.md", () => {
+    const dir = tmpCopy("rust-cli");
+    const { streams } = capture();
+    expect(run(["suggest", dir, "--write", "--claude"], streams)).toBe(0);
+    expect(readFileSync(join(dir, "CLAUDE.md"), "utf8")).toBe("@AGENTS.md\n");
+  });
+
+  it("não grava nada se CLAUDE.md já existe sem --force", () => {
+    const dir = tmpCopy("rust-cli");
+    writeFileSync(join(dir, "CLAUDE.md"), "meu\n");
+    const { streams } = capture();
+    expect(run(["suggest", dir, "--write", "--claude"], streams)).toBe(1);
+    expect(existsSync(join(dir, "AGENTS.md"))).toBe(false);
+    expect(readFileSync(join(dir, "CLAUDE.md"), "utf8")).toBe("meu\n");
+  });
+});

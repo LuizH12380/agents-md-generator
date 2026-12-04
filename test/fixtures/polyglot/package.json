@@ -1,0 +1,15 @@
+{
+  "name": "loja-exemplo",
+  "private": true,
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsx watch src/index.ts",
+    "test": "vitest run",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": { "express": "^5.0.0" },
+  "devDependencies": { "typescript": "^5.9.0", "vitest": "^4.0.0", "eslint": "^9.0.0", "prettier": "^3.0.0" }
+}
