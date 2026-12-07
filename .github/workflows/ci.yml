@@ -27,11 +27,13 @@ jobs:
       - name: Testes
         run: npm test
 
-      - name: Build e smoke test da CLI
+      - name: Smoke test da CLI (build já feito pelo prepare do npm ci)
         run: |
-          npm run build
           node dist/bin.js suggest . > /tmp/AGENTS.md
           test "$(wc -l < /tmp/AGENTS.md)" -lt 60
+
+      - name: AGENTS.md do próprio repositório em dia (dogfooding)
+        run: node dist/bin.js check .
 
       - name: Validar specs OpenSpec
         env:
