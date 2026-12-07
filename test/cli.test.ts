@@ -94,3 +94,45 @@ describe("agents-md suggest", () => {
     expect(readFileSync(join(dir, "CLAUDE.md"), "utf8")).toBe("meu\n");
   });
 });
+
+describe("agents-md check", () => {
+  it("retorna 0 quando o AGENTS.md está em dia", () => {
+    const dir = tmpCopy("go-service");
+    expect(run(["suggest", dir, "--write"], capture().streams)).toBe(0);
+    const { io, streams } = capture();
+    expect(run(["check", dir], streams)).toBe(0);
+    expect(io.out).toContain("AGENTS.md em dia");
+  });
+
+  it("retorna 1 e lista o problema quando um comando ficou desatualizado", () => {
+    const dir = tmpCopy("go-service");
+    run(["suggest", dir, "--write"], capture().streams);
+    const path = join(dir, "AGENTS.md");
+    const before = readFileSync(path, "utf8").replace("golangci-lint run", "go vet ./...");
+    writeFileSync(path, before);
+    const { io, streams } = capture();
+    expect(run(["check", dir], streams)).toBe(1);
+    expect(io.out).toContain("comando ausente (Lint): `golangci-lint run`");
+    expect(io.out).toContain(`agents-md suggest ${dir}`);
+    expect(readFileSync(path, "utf8")).toBe(before);
+  });
+
+  it("retorna 1 quando não há AGENTS.md", () => {
+    const dir = tmpCopy("go-service");
+    const { io, streams } = capture();
+    expect(run(["check", dir], streams)).toBe(1);
+    expect(io.err).toContain("--write");
+  });
+
+  it("retorna 2 para caminho inexistente", () => {
+    const { io, streams } = capture();
+    expect(run(["check", "./nao-existe-xyz"], streams)).toBe(2);
+    expect(io.err).toMatch(/nao-existe-xyz/);
+  });
+
+  it("--help menciona o check", () => {
+    const { io, streams } = capture();
+    run(["--help"], streams);
+    expect(io.out).toContain("agents-md check");
+  });
+});
