@@ -55,6 +55,9 @@ npx github:LuizH12380/agents-md-generator check .
 ```
 
 A primeira execução demora um pouco por causa da compilação; depois fica em cache.
+Testado com npm 10 (o que acompanha o Node 22). O npm 9.2 empacotado por algumas
+distribuições Linux falha nesse fluxo com `could not determine executable to run`;
+nesse caso, atualize o npm ou use a instalação a partir do código-fonte.
 Para fixar uma versão, use a tag: `npx github:LuizH12380/agents-md-generator#v0.2.0 check .`.
 
 ### A partir do código-fonte
