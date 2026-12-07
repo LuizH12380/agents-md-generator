@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { check, formatReport } from "./check.js";
 import { createContext } from "./context.js";
 import { suggest } from "./suggest.js";
 
@@ -13,10 +14,13 @@ export const CLAUDE_MD = "@AGENTS.md\n";
 
 const USAGE = `Uso:
   agents-md suggest [caminho] [opções]
+  agents-md check [caminho]
 
-Imprime no stdout um AGENTS.md sugerido para o repositório em [caminho] (padrão: .).
+suggest  imprime no stdout um AGENTS.md sugerido para o repositório em [caminho] (padrão: .).
+check    compara o AGENTS.md existente com a sugestão atual e aponta comandos e seções
+         desatualizados. Sai com 1 se houver problemas (útil no CI), 0 se estiver em dia.
 
-Opções:
+Opções do suggest:
   --write    grava AGENTS.md na raiz do repositório (não sobrescreve)
   --force    com --write, sobrescreve arquivos existentes
   --claude   com --write, grava também um CLAUDE.md que só importa o AGENTS.md
@@ -33,7 +37,10 @@ function version(): string {
   }
 }
 
-/** Executa a CLI e devolve o código de saída (0 ok, 1 arquivo existente, 2 uso inválido). */
+/**
+ * Executa a CLI e devolve o código de saída: 0 ok; 1 arquivo já existe (suggest) ou
+ * AGENTS.md ausente/desatualizado (check); 2 uso inválido.
+ */
 export function run(argv: string[], io: Streams): number {
   let parsed: ReturnType<typeof parse>;
   try {
@@ -53,7 +60,7 @@ export function run(argv: string[], io: Streams): number {
   }
 
   const [command, target = ".", ...extra] = positionals;
-  if (command !== "suggest" || extra.length > 0) {
+  if ((command !== "suggest" && command !== "check") || extra.length > 0) {
     io.stderr(`erro: comando inválido: ${positionals.join(" ") || "(vazio)"}\n\n${USAGE}`);
     return 2;
   }
@@ -62,6 +69,13 @@ export function run(argv: string[], io: Streams): number {
   if (!existsSync(root) || !statSync(root).isDirectory()) {
     io.stderr(`erro: diretório não encontrado: ${target}\n`);
     return 2;
+  }
+
+  if (command === "check") {
+    if (values.write || values.claude || values.force) {
+      io.stderr("aviso: --write, --force e --claude não se aplicam ao check\n");
+    }
+    return runCheck(root, target, io);
   }
 
   const content = suggest(createContext(root));
@@ -87,6 +101,23 @@ export function run(argv: string[], io: Streams): number {
     io.stderr(`gravado: ${join(root, name)}\n`);
   }
   return 0;
+}
+
+function runCheck(root: string, target: string, io: Streams): number {
+  const existing = existsSync(join(root, "AGENTS.md"))
+    ? readFileSync(join(root, "AGENTS.md"), "utf8")
+    : null;
+  if (existing === null) {
+    io.stderr(
+      `erro: AGENTS.md não encontrado em ${root}; gere um com \`agents-md suggest ${target} --write\`.\n`,
+    );
+    return 1;
+  }
+  const report = check(createContext(root), existing);
+  io.stdout(formatReport(report));
+  if (report.problems.length === 0) return 0;
+  io.stdout(`\nVeja a sugestão atual com: agents-md suggest ${target}\n`);
+  return 1;
 }
 
 function parse(argv: string[]) {
