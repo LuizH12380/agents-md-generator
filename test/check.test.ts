@@ -1,0 +1,118 @@
+import { describe, expect, it } from "vitest";
+import { check, formatReport } from "../src/check.js";
+import { suggest } from "../src/suggest.js";
+import { ctxFor } from "./helpers.js";
+
+const kinds = (issues: { kind: string }[]) => issues.map((i) => i.kind);
+
+/** Remove uma seção `## Título` inteira do markdown. */
+function dropSection(md: string, title: string): string {
+  return md.replace(new RegExp(`## ${title}\\n[\\s\\S]*?(?=\\n## |$)`), "");
+}
+
+describe("check", () => {
+  const ctx = ctxFor("node-ts-app");
+  const fresh = suggest(ctx);
+
+  it("não acusa problemas na própria sugestão", () => {
+    const report = check(ctx, fresh);
+    expect(report.problems).toEqual([]);
+  });
+
+  it("avisa sobre TODOs pendentes sem transformá-los em problema", () => {
+    const report = check(ctx, fresh);
+    expect(report.warnings.map((w) => w.message)).toEqual([
+      'TODO pendente em "Regras do domínio"',
+      'TODO pendente em "Nunca faça"',
+    ]);
+  });
+
+  it("aponta troca de gerenciador de pacotes (ausente + obsoleto)", () => {
+    const stale = fresh.replaceAll("pnpm", "npm");
+    const report = check(ctx, stale);
+    expect(report.problems).toContainEqual({
+      kind: "missing-command",
+      message: "comando ausente (Testes): `pnpm test`",
+    });
+    expect(report.problems).toContainEqual({
+      kind: "stale-command",
+      message: 'comando obsoleto em "Comandos": `npm test` (o repositório não usa `npm`)',
+    });
+  });
+
+  it("tolera comandos extras da mesma ferramenta e comandos movidos de seção", () => {
+    const edited = fresh
+      .replace("- Executar: `pnpm run dev`", "- E2E: `pnpm run e2e`")
+      .replace(
+        "## Regras do domínio",
+        "## Regras do domínio\n\n- Suba o servidor com `pnpm run dev`.",
+      );
+    expect(check(ctx, edited).problems).toEqual([]);
+  });
+
+  it("ignora trechos entre crases que não são de ferramentas conhecidas", () => {
+    const edited = fresh.replace("- Testes: `pnpm test`", "- Testes: `pnpm test` (veja `test/`)");
+    expect(check(ctx, edited).problems).toEqual([]);
+  });
+
+  it("aponta seção com conteúdo detectável ausente", () => {
+    const report = check(ctx, dropSection(fresh, "Estrutura"));
+    expect(report.problems).toEqual([
+      { kind: "missing-section", message: 'seção ausente: "## Estrutura"' },
+    ]);
+  });
+
+  it("aponta a seção e os comandos quando ## Comandos é removida", () => {
+    const report = check(ctx, dropSection(fresh, "Comandos"));
+    expect(kinds(report.problems)).toContain("missing-section");
+    expect(kinds(report.problems)).toContain("missing-command");
+  });
+
+  it("não exige as seções que seriam só TODO", () => {
+    const trimmed = dropSection(dropSection(fresh, "Nunca faça"), "Regras do domínio");
+    const report = check(ctx, trimmed);
+    expect(report.problems).toEqual([]);
+    expect(report.warnings).toEqual([]);
+  });
+
+  it("avisa sobre pasta detectada e não mencionada", () => {
+    const report = check(ctx, fresh.replace("- `openspec/` — specs e mudanças (OpenSpec)\n", ""));
+    expect(report.problems).toEqual([]);
+    expect(report.warnings).toContainEqual({
+      kind: "unmentioned-folder",
+      message: "pasta não mencionada: `openspec/`",
+    });
+  });
+
+  it("avisa quando o arquivo tem 60 linhas ou mais", () => {
+    const long = `${fresh}${"\n- linha extra".repeat(40)}\n`;
+    const report = check(ctx, long);
+    expect(kinds(report.warnings)).toContain("too-long");
+  });
+});
+
+describe("formatReport", () => {
+  it("resume quando está em dia", () => {
+    const text = formatReport({ problems: [], warnings: [] });
+    expect(text).toBe("AGENTS.md em dia: comandos e seções conferem com o repositório.\n");
+  });
+
+  it("lista problemas e avisos", () => {
+    const text = formatReport({
+      problems: [{ kind: "missing-command", message: "comando ausente (Testes): `pnpm test`" }],
+      warnings: [{ kind: "todo", message: 'TODO pendente em "Nunca faça"' }],
+    });
+    expect(text).toBe(
+      [
+        "AGENTS.md desatualizado: 1 problema(s), 1 aviso(s).",
+        "",
+        "Problemas:",
+        "  - comando ausente (Testes): `pnpm test`",
+        "",
+        "Avisos:",
+        '  - TODO pendente em "Nunca faça"',
+        "",
+      ].join("\n"),
+    );
+  });
+});
