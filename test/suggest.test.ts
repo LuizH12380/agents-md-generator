@@ -20,6 +20,8 @@ describe("suggest", () => {
     expect(out.split("\n").length).toBeLessThan(60);
     expect(out).toContain("make test");
     expect(out).toContain("cargo test");
+    expect(out).toContain("composer test");
+    expect(out).toContain("docker compose up --build");
   });
 
   it("é determinístico", () => {
