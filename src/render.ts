@@ -31,24 +31,39 @@ function capped(lines: string[], limit: number, noun: string): string[] {
   return [...lines.slice(0, limit), `- … e mais ${lines.length - limit} ${noun}`];
 }
 
+export interface Aggregate {
+  name: string;
+  stack: string[];
+  commands: Command[];
+  structure: DirEntry[];
+  conventions: string[];
+}
+
+/** Junta e deduplica os achados de todos os detectores, preservando a ordem. */
+export function aggregate(findings: Finding[], fallbackName: string): Aggregate {
+  return {
+    name: findings.find((f) => f.name)?.name ?? fallbackName,
+    stack: unique(
+      findings.flatMap((f) => f.stack ?? []),
+      (s) => s,
+    ),
+    commands: unique(
+      findings.flatMap((f) => f.commands ?? []),
+      (c) => c.run,
+    ),
+    structure: unique<DirEntry>(
+      findings.flatMap((f) => f.structure ?? []),
+      (d) => d.path,
+    ),
+    conventions: unique(
+      findings.flatMap((f) => f.conventions ?? []),
+      (c) => c,
+    ),
+  };
+}
+
 export function render(findings: Finding[], fallbackName: string): string {
-  const name = findings.find((f) => f.name)?.name ?? fallbackName;
-  const stack = unique(
-    findings.flatMap((f) => f.stack ?? []),
-    (s) => s,
-  );
-  const commands = unique(
-    findings.flatMap((f) => f.commands ?? []),
-    (c) => c.run,
-  );
-  const structure = unique<DirEntry>(
-    findings.flatMap((f) => f.structure ?? []),
-    (d) => d.path,
-  );
-  const conventions = unique(
-    findings.flatMap((f) => f.conventions ?? []),
-    (c) => c,
-  );
+  const { name, stack, commands, structure, conventions } = aggregate(findings, fallbackName);
 
   const parts = [
     `# AGENTS.md — ${name}`,
