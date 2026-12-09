@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { check, formatReport } from "../src/check.js";
+import { check, formatReport, toJson } from "../src/check.js";
 import { suggest } from "../src/suggest.js";
 import { ctxFor } from "./helpers.js";
 
@@ -160,5 +160,67 @@ describe("formatReport", () => {
         "",
       ].join("\n"),
     );
+  });
+});
+
+describe("toJson", () => {
+  const ctx = ctxFor("node-ts-app");
+  const fresh = suggest(ctx);
+
+  it("segue o contrato da schemaVersion 1 (docs/check-json.md)", () => {
+    const json = toJson(check(ctx, fresh), { target: "app", strict: false });
+    expect(Object.keys(json)).toEqual([
+      "schemaVersion",
+      "target",
+      "file",
+      "status",
+      "strict",
+      "exitCode",
+      "summary",
+      "problems",
+      "warnings",
+    ]);
+    expect(json).toMatchObject({
+      schemaVersion: 1,
+      target: "app",
+      file: "AGENTS.md",
+      status: "warnings",
+      strict: false,
+      exitCode: 0,
+      summary: { problems: 0, warnings: 2 },
+      problems: [],
+    });
+  });
+
+  it("marca outdated e exitCode 1 quando há problemas", () => {
+    const json = toJson(check(ctx, fresh.replaceAll("pnpm", "npm")), {
+      target: ".",
+      strict: false,
+    });
+    expect(json.status).toBe("outdated");
+    expect(json.exitCode).toBe(1);
+    expect(json.problems).toContainEqual(
+      expect.objectContaining({ kind: "missing-command", label: "test", command: "pnpm test" }),
+    );
+  });
+
+  it("marca ok quando não há problemas nem avisos", () => {
+    const json = toJson({ problems: [], warnings: [] }, { target: ".", strict: false });
+    expect(json.status).toBe("ok");
+    expect(json.exitCode).toBe(0);
+  });
+
+  it("representa AGENTS.md ausente como problema missing-file", () => {
+    const json = toJson(null, { target: ".", strict: false });
+    expect(json.status).toBe("missing");
+    expect(json.exitCode).toBe(1);
+    expect(json.problems).toEqual([
+      {
+        kind: "missing-file",
+        severity: "problem",
+        message: "AGENTS.md não encontrado",
+        path: "AGENTS.md",
+      },
+    ]);
   });
 });

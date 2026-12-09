@@ -130,6 +130,43 @@ describe("agents-md check", () => {
     expect(io.err).toMatch(/nao-existe-xyz/);
   });
 
+  it("--json imprime um objeto JSON estável e mantém o exit code", () => {
+    const dir = tmpCopy("go-service");
+    run(["suggest", dir, "--write"], capture().streams);
+    const path = join(dir, "AGENTS.md");
+    writeFileSync(path, readFileSync(path, "utf8").replace("golangci-lint run", "go vet ./..."));
+    const { io, streams } = capture();
+    expect(run(["check", dir, "--json"], streams)).toBe(1);
+    const json = JSON.parse(io.out);
+    expect(json.schemaVersion).toBe(1);
+    expect(json.status).toBe("outdated");
+    expect(json.exitCode).toBe(1);
+    expect(json.problems).toContainEqual(
+      expect.objectContaining({
+        kind: "missing-command",
+        label: "lint",
+        command: "golangci-lint run",
+      }),
+    );
+    expect(io.out).not.toContain("Veja a sugestão atual");
+  });
+
+  it("--json com AGENTS.md ausente ainda imprime JSON", () => {
+    const dir = tmpCopy("go-service");
+    const { io, streams } = capture();
+    expect(run(["check", dir, "--json"], streams)).toBe(1);
+    const json = JSON.parse(io.out);
+    expect(json.status).toBe("missing");
+    expect(json.problems[0].kind).toBe("missing-file");
+  });
+
+  it("--json com caminho inexistente não imprime nada no stdout", () => {
+    const { io, streams } = capture();
+    expect(run(["check", "./nao-existe-xyz", "--json"], streams)).toBe(2);
+    expect(io.out).toBe("");
+    expect(io.err).toMatch(/nao-existe-xyz/);
+  });
+
   it("--help menciona o check", () => {
     const { io, streams } = capture();
     run(["--help"], streams);
