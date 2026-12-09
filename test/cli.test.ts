@@ -62,6 +62,28 @@ describe("agents-md suggest", () => {
     expect(io.out).toContain("go test ./...");
   });
 
+  it("--lang en imprime a sugestão em inglês", () => {
+    const dir = tmpCopy("go-service");
+    const { io, streams } = capture();
+    expect(run(["suggest", dir, "--lang", "en"], streams)).toBe(0);
+    expect(io.out).toContain("## Commands");
+    expect(io.out).toContain("- Test: `go test ./...`");
+  });
+
+  it("--lang com idioma não suportado retorna 2", () => {
+    const dir = tmpCopy("go-service");
+    const { io, streams } = capture();
+    expect(run(["suggest", dir, "--lang", "fr"], streams)).toBe(2);
+    expect(io.out).toBe("");
+    expect(io.err).toContain("idioma não suportado: fr (use pt ou en)");
+  });
+
+  it("--write --lang en grava o AGENTS.md em inglês", () => {
+    const dir = tmpCopy("go-service");
+    expect(run(["suggest", dir, "--write", "--lang", "en"], capture().streams)).toBe(0);
+    expect(readFileSync(join(dir, "AGENTS.md"), "utf8")).toContain("## Never do");
+  });
+
   it("--write cria AGENTS.md quando não existe", () => {
     const dir = tmpCopy("go-service");
     const { streams } = capture();
