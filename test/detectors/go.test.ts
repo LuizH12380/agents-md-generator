@@ -10,7 +10,12 @@ describe("goDetector", () => {
   it("detecta módulo, versão e comandos padrão com golangci-lint", () => {
     const f = goDetector.detect(ctxFor("go-service"));
     expect(f?.name).toBe("go-service");
-    expect(f?.stack).toEqual(["Go 1.23 (módulo `example.com/go-service`)"]);
+    expect(f?.stack).toEqual([
+      {
+        pt: "Go 1.23 (módulo `example.com/go-service`)",
+        en: "Go 1.23 (module `example.com/go-service`)",
+      },
+    ]);
     expect(f?.commands).toEqual([
       { label: "Build", run: "go build ./..." },
       { label: "Testes", run: "go test ./..." },

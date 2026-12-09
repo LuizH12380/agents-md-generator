@@ -11,7 +11,12 @@ describe("dockerDetector", () => {
     const f = dockerDetector.detect(ctxFor("docker-compose-app"));
     expect(f?.stack).toEqual(["Docker (Dockerfile, Compose)"]);
     expect(f?.commands).toEqual([{ label: "Executar", run: "docker compose up --build" }]);
-    expect(f?.conventions).toEqual(["Docker Compose define os serviços `api`, `db`."]);
+    expect(f?.conventions).toEqual([
+      {
+        pt: "Docker Compose define os serviços `api`, `db`.",
+        en: "Docker Compose defines the services `api`, `db`.",
+      },
+    ]);
   });
 
   it("só com Dockerfile sugere docker build com o nome da pasta", () => {
@@ -28,6 +33,11 @@ describe("dockerDetector", () => {
       }),
     );
     expect(f?.stack).toEqual(["Docker (Compose)"]);
-    expect(f?.conventions).toEqual(["Docker Compose define os serviços `cache`."]);
+    expect(f?.conventions).toEqual([
+      {
+        pt: "Docker Compose define os serviços `cache`.",
+        en: "Docker Compose defines the services `cache`.",
+      },
+    ]);
   });
 });

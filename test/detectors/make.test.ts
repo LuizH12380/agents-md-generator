@@ -15,7 +15,10 @@ describe("makeDetector", () => {
       { label: "Lint", run: "make lint" },
     ]);
     expect(f?.conventions).toEqual([
-      "O `Makefile` é a interface canônica: prefira `make <alvo>` aos comandos diretos.",
+      {
+        pt: "O `Makefile` é a interface canônica: prefira `make <alvo>` aos comandos diretos.",
+        en: "The `Makefile` is the canonical interface: prefer `make <target>` over direct commands.",
+      },
     ]);
   });
 });

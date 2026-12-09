@@ -20,7 +20,12 @@ const conventional = [
 describe("conventionalCommitsDetector", () => {
   it("reconhece histórico majoritariamente convencional (9 de 10)", () => {
     const f = conventionalCommitsDetector.detect(ctxFor("empty-repo", conventional));
-    expect(f?.conventions?.[0]).toContain("Conventional Commits");
+    expect(f?.conventions).toEqual([
+      {
+        pt: "Commits seguem Conventional Commits (`tipo(escopo): descrição`).",
+        en: "Commits follow Conventional Commits (`type(scope): description`).",
+      },
+    ]);
   });
 
   it("não afirma a convenção com só 2 de 10", () => {
@@ -42,7 +47,10 @@ describe("githubActionsDetector", () => {
   it("lista os workflows em ordem alfabética", () => {
     const f = githubActionsDetector.detect(ctxFor("node-ts-app"));
     expect(f?.conventions).toEqual([
-      "CI no GitHub Actions (`ci.yml`, `release.yml`): rode os mesmos checks localmente antes do push.",
+      {
+        pt: "CI no GitHub Actions (`ci.yml`, `release.yml`): rode os mesmos checks localmente antes do push.",
+        en: "CI on GitHub Actions (`ci.yml`, `release.yml`): run the same checks locally before pushing.",
+      },
     ]);
   });
 
@@ -54,7 +62,12 @@ describe("githubActionsDetector", () => {
 describe("openspecDetector", () => {
   it("menciona OpenSpec quando existe openspec/", () => {
     const f = openspecDetector.detect(ctxFor("node-ts-app"));
-    expect(f?.conventions?.[0]).toContain("OpenSpec");
+    expect(f?.conventions).toEqual([
+      {
+        pt: "Mudanças de comportamento seguem OpenSpec: proposta e spec delta em `openspec/changes/` antes do código; specs vigentes em `openspec/specs/`.",
+        en: "Behavior changes follow OpenSpec: proposal and spec delta in `openspec/changes/` before the code; current specs in `openspec/specs/`.",
+      },
+    ]);
   });
 
   it("ignora repositório sem openspec/", () => {

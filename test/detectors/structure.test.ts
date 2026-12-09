@@ -6,8 +6,11 @@ describe("structureDetector", () => {
   it("lista pastas de primeiro nível com descrição, ignorando ocultas", () => {
     const f = structureDetector.detect(ctxFor("go-service"));
     expect(f?.structure).toEqual([
-      { path: "cmd", description: "pontos de entrada (binários)" },
-      { path: "internal", description: "pacotes internos" },
+      {
+        path: "cmd",
+        description: { pt: "pontos de entrada (binários)", en: "entry points (binaries)" },
+      },
+      { path: "internal", description: { pt: "pacotes internos", en: "internal packages" } },
     ]);
   });
 
