@@ -8,7 +8,7 @@
 
 CLI que lê um repositório local e sugere um **`AGENTS.md` enxuto** — e, se você quiser,
 um `CLAUDE.md` que só importa o `AGENTS.md`. Com `agents-md check`, avisa no CI quando
-o `AGENTS.md` que já existe ficou para trás.
+o `AGENTS.md` que já existe ficou para trás — em texto ou JSON, e em português ou inglês.
 
 ## Destaques
 
@@ -16,6 +16,9 @@ o `AGENTS.md` que já existe ficou para trás.
   descobre sozinho de forma barata (comandos exatos, stack, estrutura, convenções).
 - **`check`**: compara o arquivo existente com o repositório e sai com código `1`
   quando há comandos ausentes/obsoletos ou seções faltando — pronto para virar passo de CI.
+  Com `--json`, saída estruturada e estável para integrar com outras ferramentas; com
+  `--strict`, avisos também falham.
+- **`--lang en`**: gera o `AGENTS.md` em inglês (português continua o padrão).
 - **13 detectores plugáveis**: Node, Python, Go, Rust, Java (Maven e Gradle), PHP
   (Composer), Docker/Compose, Makefile, GitHub Actions, OpenSpec, Conventional Commits
   e estrutura de pastas.
@@ -58,7 +61,7 @@ A primeira execução demora um pouco por causa da compilação; depois fica em 
 Testado com npm 10 (o que acompanha o Node 22). O npm 9.2 empacotado por algumas
 distribuições Linux falha nesse fluxo com `could not determine executable to run`;
 nesse caso, atualize o npm ou use a instalação a partir do código-fonte.
-Para fixar uma versão, use a tag: `npx github:LuizH12380/agents-md-generator#v0.2.0 check .`.
+Para fixar uma versão, use a tag: `npx github:LuizH12380/agents-md-generator#v0.3.0 check .`.
 
 ### A partir do código-fonte
 
@@ -76,16 +79,19 @@ agents-md suggest <caminho>                    # imprime a sugestão no stdout
 agents-md suggest <caminho> --write            # grava AGENTS.md se não existir
 agents-md suggest <caminho> --write --force    # sobrescreve
 agents-md suggest <caminho> --write --claude   # grava também CLAUDE.md com "@AGENTS.md"
+agents-md suggest <caminho> --lang en          # AGENTS.md em inglês (padrão: pt)
 agents-md check <caminho>                      # confere o AGENTS.md existente
+agents-md check <caminho> --strict             # avisos também saem com código 1
+agents-md check <caminho> --json               # resultado em JSON estável (schemaVersion 1)
 ```
 
 Códigos de saída:
 
 | Código | `suggest` | `check` |
 |---|---|---|
-| `0` | sucesso | AGENTS.md em dia (pode haver avisos) |
-| `1` | arquivo já existe (nada foi gravado) | AGENTS.md desatualizado ou inexistente |
-| `2` | uso inválido | uso inválido |
+| `0` | sucesso | AGENTS.md em dia (pode haver avisos, exceto com `--strict`) |
+| `1` | arquivo já existe (nada foi gravado) | AGENTS.md desatualizado ou inexistente; com `--strict`, também se houver avisos |
+| `2` | uso inválido (ex.: `--lang fr`) | uso inválido |
 
 ### Exemplo real
 
@@ -171,6 +177,91 @@ O que o `check` considera (detalhes e alternativas no
 - Texto livre, reordenação e comandos extras da mesma ferramenta (`pnpm run e2e`) são
   tolerados — não é um diff textual.
 
+### `check --json` e `--strict`
+
+Para integrar com outras ferramentas (bot de PR, anotações no CI), use `--json`. O
+contrato é versionado (`schemaVersion`), cada item traz campos estruturados além da
+mensagem, e está documentado em [`docs/check-json.md`](docs/check-json.md)
+(decisão no [ADR 0003](docs/adr/0003-contrato-json-do-check.md)):
+
+```console
+$ agents-md check go-service --json --strict
+{
+  "schemaVersion": 1,
+  "target": "go-service",
+  "file": "AGENTS.md",
+  "status": "outdated",
+  "strict": true,
+  "exitCode": 1,
+  "summary": {
+    "problems": 1,
+    "warnings": 3
+  },
+  "problems": [
+    {
+      "kind": "missing-command",
+      "severity": "problem",
+      "message": "comando ausente (Lint): `golangci-lint run`",
+      "label": "lint",
+      "command": "golangci-lint run"
+    }
+  ],
+  "warnings": [
+    {
+      "kind": "todo",
+      "severity": "warning",
+      "message": "TODO pendente em \"Convenções\"",
+      "title": "Convenções"
+    },
+    …
+  ]
+}
+```
+
+Com `--strict`, um arquivo sem problemas mas com avisos (TODO pendente, pasta não
+mencionada, 60 linhas ou mais) também sai com código `1` — útil depois que o time já
+curou o `AGENTS.md`. Este repositório roda `agents-md check . --strict` no próprio CI.
+
+### AGENTS.md em inglês
+
+`--lang en` traduz títulos de seção, rótulos de comando, TODOs, convenções e descrições
+de pastas; comandos, caminhos e nomes de ferramentas não mudam. O `check` reconhece os
+títulos nos dois idiomas (ver [ADR 0004](docs/adr/0004-idiomas-do-agents-md.md)).
+
+```console
+$ agents-md suggest test/fixtures/go-service --lang en
+# AGENTS.md — go-service
+
+<!-- Suggested by agents-md-generator. Review it, cut what does not help and fill in the TODOs. -->
+
+## Stack
+
+- Go 1.23 (module `example.com/go-service`)
+
+## Commands
+
+- Build: `go build ./...`
+- Test: `go test ./...`
+- Lint: `golangci-lint run`
+
+## Structure
+
+- `cmd/` — entry points (binaries)
+- `internal/` — internal packages
+
+## Conventions
+
+<!-- TODO: code, commit and review standards the agent must follow. -->
+
+## Domain rules
+
+<!-- TODO: invariants and business rules that the code does not make obvious. -->
+
+## Never do
+
+<!-- TODO: forbidden actions (e.g. editing applied migrations, committing secrets, skipping tests). -->
+```
+
 ### No CI do seu projeto
 
 ```yaml
@@ -181,11 +272,11 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - run: npx --yes github:LuizH12380/agents-md-generator#v0.2.0 check .
+      - run: npx --yes github:LuizH12380/agents-md-generator#v0.3.0 check . --strict
 ```
 
 ## Ecossistemas detectados
@@ -216,19 +307,21 @@ npm run build       # compila para dist/
 
 Para adicionar um ecossistema: crie `src/detectors/<nome>.ts` implementando
 `Detector` (`detect(ctx) => Finding | null`), registre em `src/detectors/index.ts`,
-adicione uma fixture fictícia em `test/fixtures/` e o teste correspondente.
+adicione uma fixture fictícia em `test/fixtures/` e o teste correspondente. Textos com
+prosa (convenções, descrições) são `{ pt, en }`; textos neutros podem ser `string`.
 
 ## Arquitetura
 
 ```mermaid
 flowchart LR
-    CLI["cli.ts<br/>suggest | check"] --> CTX["context.ts<br/>fs + git log"]
+    CLI["cli.ts<br/>suggest --lang | check --json --strict"] --> CTX["context.ts<br/>fs + git log"]
     CTX --> DET["detectors/*<br/>(ctx) => Finding | null"]
     DET --> AGG["render.ts<br/>aggregate()"]
-    AGG --> REN["render()<br/>AGENTS.md &lt; 60 linhas"]
+    AGG --> REN["render()<br/>AGENTS.md &lt; 60 linhas (pt/en)"]
+    I18N["i18n.ts<br/>títulos, rótulos, TODOs"] --> REN
     AGG --> CHK["check.ts<br/>compara com o AGENTS.md existente"]
     REN --> OUT1["stdout / --write"]
-    CHK --> OUT2["relatório + exit code"]
+    CHK --> OUT2["relatório ou JSON + exit code"]
 ```
 
 Os dois comandos usam a mesma agregação dos detectores: um detector novo melhora o
@@ -241,7 +334,8 @@ src/
   bin.ts              # entrada do executável `agents-md`
   cli.ts              # parsing de argumentos e escrita segura em disco
   suggest.ts          # roda os detectores e chama o renderizador
-  check.ts            # compara um AGENTS.md existente com os achados atuais
+  check.ts            # compara um AGENTS.md existente com os achados atuais (+ JSON)
+  i18n.ts             # idiomas (pt/en): títulos, rótulos de comando, TODOs
   render.ts           # agrega os achados e monta o AGENTS.md (seções fixas, limites)
   context.ts          # acesso ao repositório inspecionado (fs + git log)
   detectors/          # um arquivo por ecossistema/convenção
@@ -254,8 +348,11 @@ openspec/             # specs vivas e histórico de mudanças
 ## Documentação
 
 - ADRs: [`docs/adr/`](docs/adr/README.md) — começando por
-  [0001 — Escolha de stack](docs/adr/0001-escolha-de-stack.md) e
-  [0002 — `check` semântico](docs/adr/0002-check-semantico.md).
+  [0001 — Escolha de stack](docs/adr/0001-escolha-de-stack.md),
+  [0002 — `check` semântico](docs/adr/0002-check-semantico.md),
+  [0003 — Contrato JSON do `check`](docs/adr/0003-contrato-json-do-check.md) e
+  [0004 — Idiomas do AGENTS.md](docs/adr/0004-idiomas-do-agents-md.md).
+- Contrato do `check --json`: [`docs/check-json.md`](docs/check-json.md).
 - Histórico de versões: [`CHANGELOG.md`](CHANGELOG.md).
 - Specs (OpenSpec): [`openspec/specs/`](openspec/specs/) e mudanças arquivadas em
   [`openspec/changes/archive/`](openspec/changes/archive/).
@@ -264,9 +361,9 @@ openspec/             # specs vivas e histórico de mudanças
 
 - [x] Comando `check` para CI (v0.2.0).
 - [x] Java (Maven/Gradle), PHP (Composer) e Docker/Compose (v0.2.0).
-- [ ] `check --json` para integrar com outras ferramentas e `--strict` para falhar também com avisos.
+- [x] `check --json` para integrar com outras ferramentas e `--strict` para falhar também com avisos (v0.3.0).
+- [x] Saída em inglês (`--lang en`) (v0.3.0).
 - [ ] Publicar no npm (`npx agents-md-generator`).
-- [ ] Saída em inglês (`--lang en`).
 - [ ] Suporte a monorepos (workspaces pnpm/npm, `go.work`, Cargo workspaces, multi-módulo Maven/Gradle).
 - [ ] Modo opcional com LLM para sugerir regras de domínio a partir do código (fora do caminho determinístico).
 
