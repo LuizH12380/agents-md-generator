@@ -34,6 +34,7 @@
 - A saída precisa ser determinística: sem rede, sem LLM, sem depender da ordem de `readdir` (ordene).
 - O AGENTS.md gerado deve ficar abaixo de 60 linhas; novo conteúdo entra respeitando `LIMITS` em `src/render.ts`.
 - Detector novo = arquivo em `src/detectors/` + registro em `index.ts` + fixture em `test/fixtures/` + teste.
+- Texto com prosa no AGENTS.md gerado tem versão `pt` e `en` (`Localized`); o JSON do `check` só cresce dentro da `schemaVersion` (ver `docs/check-json.md`).
 
 ## Nunca faça
 
