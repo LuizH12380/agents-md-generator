@@ -1,5 +1,5 @@
 import { detectors as defaultDetectors } from "./detectors/index.js";
-import { LABEL_IDS, SECTION_TITLES, type SectionId } from "./i18n.js";
+import { LABEL_IDS, LANGS, type Lang, SECTION_TITLES, type SectionId } from "./i18n.js";
 import { aggregate, LIMITS } from "./render.js";
 import { detectAll, repoName } from "./suggest.js";
 import type { Detector, RepoContext } from "./types.js";
@@ -82,6 +82,21 @@ function sections(markdown: string): Map<string, string> {
   return result;
 }
 
+/**
+ * Idioma dos títulos do arquivo: o que tiver mais títulos conhecidos (empate = pt).
+ * Só decide como nomear seções ausentes; as presentes são aceitas em qualquer idioma.
+ */
+function titleLang(found: Map<string, string>): Lang {
+  const score = (lang: Lang) =>
+    Object.values(SECTION_TITLES).filter((t) => t.pt !== t.en && found.has(t[lang])).length;
+  return score("en") > score("pt") ? "en" : "pt";
+}
+
+/** Título com que a seção aparece no arquivo, em qualquer idioma suportado. */
+function presentTitle(found: Map<string, string>, section: SectionId): string | undefined {
+  return LANGS.map((lang) => SECTION_TITLES[section][lang]).find((t) => found.has(t));
+}
+
 /** Compara um AGENTS.md existente com o que os detectores encontram hoje (ver ADR 0002). */
 export function check(
   ctx: RepoContext,
@@ -93,6 +108,7 @@ export function check(
   const warnings: Issue[] = [];
   const found = sections(existing);
   const mentioned = new Set(backticked(existing));
+  const lang = titleLang(found);
 
   const required: [SectionId, boolean][] = [
     ["stack", expected.stack.length > 0],
@@ -101,8 +117,8 @@ export function check(
     ["conventions", expected.conventions.length > 0],
   ];
   for (const [section, hasContent] of required) {
-    const title = SECTION_TITLES[section].pt;
-    if (hasContent && !found.has(title)) {
+    const title = SECTION_TITLES[section][lang];
+    if (hasContent && presentTitle(found, section) === undefined) {
       problems.push({
         kind: "missing-section",
         severity: "problem",
@@ -127,14 +143,15 @@ export function check(
 
   const usedTools = new Set(expected.commands.map((c) => tool(c.run)));
   const reported = new Set<string>();
-  for (const snippet of backticked(found.get("Comandos") ?? "")) {
+  const commandsTitle = presentTitle(found, "commands") ?? SECTION_TITLES.commands[lang];
+  for (const snippet of backticked(found.get(commandsTitle) ?? "")) {
     const t = tool(snippet);
     if (!KNOWN_TOOLS.has(t) || usedTools.has(t) || reported.has(snippet)) continue;
     reported.add(snippet);
     problems.push({
       kind: "stale-command",
       severity: "problem",
-      message: `comando obsoleto em "Comandos": \`${snippet}\` (o repositório não usa \`${t}\`)`,
+      message: `comando obsoleto em "${commandsTitle}": \`${snippet}\` (o repositório não usa \`${t}\`)`,
       command: snippet,
       tool: t,
     });
