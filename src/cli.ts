@@ -3,6 +3,7 @@ import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { check, exitCode, formatReport, toJson } from "./check.js";
 import { createContext } from "./context.js";
+import { isLang, LANGS } from "./i18n.js";
 import { suggest } from "./suggest.js";
 
 export interface Streams {
@@ -24,6 +25,7 @@ Opções do suggest:
   --write    grava AGENTS.md na raiz do repositório (não sobrescreve)
   --force    com --write, sobrescreve arquivos existentes
   --claude   com --write, grava também um CLAUDE.md que só importa o AGENTS.md
+  --lang     idioma do AGENTS.md gerado: pt (padrão) ou en
 
 Opções do check:
   --json     imprime o resultado como JSON estável (schemaVersion 1; ver docs/check-json.md)
@@ -77,8 +79,8 @@ export function run(argv: string[], io: Streams): number {
   }
 
   if (command === "check") {
-    if (values.write || values.claude || values.force) {
-      io.stderr("aviso: --write, --force e --claude não se aplicam ao check\n");
+    if (values.write || values.claude || values.force || values.lang !== undefined) {
+      io.stderr("aviso: --write, --force, --claude e --lang não se aplicam ao check\n");
     }
     return runCheck(root, target, io, { json: values.json, strict: values.strict });
   }
@@ -86,7 +88,12 @@ export function run(argv: string[], io: Streams): number {
   if (values.json || values.strict) {
     io.stderr("aviso: --json e --strict só se aplicam ao check\n");
   }
-  const content = suggest(createContext(root));
+  const lang = values.lang ?? "pt";
+  if (!isLang(lang)) {
+    io.stderr(`erro: idioma não suportado: ${lang} (use ${LANGS.join(" ou ")})\n`);
+    return 2;
+  }
+  const content = suggest(createContext(root), { lang });
   if (!values.write) {
     if (values.claude || values.force) {
       io.stderr("aviso: --claude e --force só têm efeito com --write\n");
@@ -152,6 +159,7 @@ function parse(argv: string[]) {
       claude: { type: "boolean", default: false },
       json: { type: "boolean", default: false },
       strict: { type: "boolean", default: false },
+      lang: { type: "string" },
       help: { type: "boolean", short: "h", default: false },
       version: { type: "boolean", short: "v", default: false },
     },

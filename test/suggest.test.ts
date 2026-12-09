@@ -91,9 +91,14 @@ describe("suggest --lang en", () => {
   it("não deixa texto em português nem passa de 60 linhas com vários ecossistemas", () => {
     const out = suggest(ctxFor("polyglot", Array(20).fill("feat: x")), { lang: "en" });
     expect(out.split("\n").length).toBeLessThan(60);
-    expect(out).toContain("- All checks: ");
     expect(out).not.toMatch(
       /Comandos|Estrutura|Convenções|Regras do domínio|Nunca faça|Instalar|Testes|Formatação|Executar|Todos os checks|e mais|código-fonte|Commits seguem|módulo/,
+    );
+  });
+
+  it("traduz o rótulo de todos os checks", () => {
+    expect(suggest(ctxFor("java-maven"), { lang: "en" })).toContain(
+      "- All checks: `./mvnw verify`",
     );
   });
 

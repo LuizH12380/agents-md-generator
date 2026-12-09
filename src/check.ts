@@ -101,7 +101,7 @@ export function check(
     ["conventions", expected.conventions.length > 0],
   ];
   for (const [section, hasContent] of required) {
-    const title = SECTION_TITLES[section];
+    const title = SECTION_TITLES[section].pt;
     if (hasContent && !found.has(title)) {
       problems.push({
         kind: "missing-section",
