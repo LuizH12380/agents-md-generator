@@ -31,9 +31,17 @@ jobs:
         run: |
           node dist/bin.js suggest . > /tmp/AGENTS.md
           test "$(wc -l < /tmp/AGENTS.md)" -lt 60
+          node dist/bin.js suggest . --lang en > /tmp/AGENTS.en.md
+          test "$(wc -l < /tmp/AGENTS.en.md)" -lt 60
+          grep -q '^## Commands$' /tmp/AGENTS.en.md
 
-      - name: AGENTS.md do próprio repositório em dia (dogfooding)
-        run: node dist/bin.js check .
+      - name: AGENTS.md do próprio repositório em dia (dogfooding, modo estrito)
+        run: node dist/bin.js check . --strict
+
+      - name: Contrato do check --json
+        run: |
+          node dist/bin.js check . --json > /tmp/check.json
+          node -e 'const j = JSON.parse(require("fs").readFileSync("/tmp/check.json", "utf8")); if (j.schemaVersion !== 1 || j.status !== "ok") process.exit(1)'
 
       - name: Validar specs OpenSpec
         env:
