@@ -1,6 +1,6 @@
 {
   "name": "agents-md-generator",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "CLI que lê um repositório local e sugere um AGENTS.md enxuto (context engineering para agentes de código).",
   "type": "module",
   "bin": {
