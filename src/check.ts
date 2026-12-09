@@ -1,4 +1,5 @@
 import { detectors as defaultDetectors } from "./detectors/index.js";
+import { LABEL_IDS, SECTION_TITLES, type SectionId } from "./i18n.js";
 import { aggregate, LIMITS } from "./render.js";
 import { detectAll, repoName } from "./suggest.js";
 import type { Detector, RepoContext } from "./types.js";
@@ -11,10 +12,21 @@ export type IssueKind =
   | "todo"
   | "too-long";
 
-export interface Issue {
-  kind: IssueKind;
+interface Base<K extends IssueKind, S extends "problem" | "warning"> {
+  kind: K;
+  severity: S;
+  /** Texto para humanos; não faz parte do contrato JSON (ver ADR 0003). */
   message: string;
 }
+
+/** Cada tipo traz campos estruturados próprios, estáveis para integrações. */
+export type Issue =
+  | (Base<"missing-command", "problem"> & { label: string; command: string })
+  | (Base<"stale-command", "problem"> & { command: string; tool: string })
+  | (Base<"missing-section", "problem"> & { section: SectionId; title: string })
+  | (Base<"unmentioned-folder", "warning"> & { path: string })
+  | (Base<"todo", "warning"> & { title: string })
+  | (Base<"too-long", "warning"> & { lines: number; max: number });
 
 /** Problemas mudam o exit code para 1; avisos só aparecem no relatório. */
 export interface CheckReport {
@@ -80,15 +92,22 @@ export function check(
   const found = sections(existing);
   const mentioned = new Set(backticked(existing));
 
-  const required: [string, boolean][] = [
-    ["Stack", expected.stack.length > 0],
-    ["Comandos", expected.commands.length > 0],
-    ["Estrutura", expected.structure.length > 0],
-    ["Convenções", expected.conventions.length > 0],
+  const required: [SectionId, boolean][] = [
+    ["stack", expected.stack.length > 0],
+    ["commands", expected.commands.length > 0],
+    ["structure", expected.structure.length > 0],
+    ["conventions", expected.conventions.length > 0],
   ];
-  for (const [title, hasContent] of required) {
+  for (const [section, hasContent] of required) {
+    const title = SECTION_TITLES[section];
     if (hasContent && !found.has(title)) {
-      problems.push({ kind: "missing-section", message: `seção ausente: "## ${title}"` });
+      problems.push({
+        kind: "missing-section",
+        severity: "problem",
+        message: `seção ausente: "## ${title}"`,
+        section,
+        title,
+      });
     }
   }
 
@@ -96,7 +115,10 @@ export function check(
     if (!mentioned.has(command.run)) {
       problems.push({
         kind: "missing-command",
+        severity: "problem",
         message: `comando ausente (${command.label}): \`${command.run}\``,
+        label: LABEL_IDS[command.label],
+        command: command.run,
       });
     }
   }
@@ -109,7 +131,10 @@ export function check(
     reported.add(snippet);
     problems.push({
       kind: "stale-command",
+      severity: "problem",
       message: `comando obsoleto em "Comandos": \`${snippet}\` (o repositório não usa \`${t}\`)`,
+      command: snippet,
+      tool: t,
     });
   }
 
@@ -117,14 +142,21 @@ export function check(
     if (!mentioned.has(`${dir.path}/`) && !mentioned.has(dir.path)) {
       warnings.push({
         kind: "unmentioned-folder",
+        severity: "warning",
         message: `pasta não mencionada: \`${dir.path}/\``,
+        path: dir.path,
       });
     }
   }
 
   for (const [title, body] of found) {
     if (body.includes("<!-- TODO")) {
-      warnings.push({ kind: "todo", message: `TODO pendente em "${title}"` });
+      warnings.push({
+        kind: "todo",
+        severity: "warning",
+        message: `TODO pendente em "${title}"`,
+        title,
+      });
     }
   }
 
@@ -132,7 +164,10 @@ export function check(
   if (lines >= MAX_LINES) {
     warnings.push({
       kind: "too-long",
+      severity: "warning",
       message: `o arquivo tem ${lines} linhas (meta: menos de ${MAX_LINES})`,
+      lines,
+      max: MAX_LINES,
     });
   }
 
