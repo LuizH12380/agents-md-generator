@@ -13,7 +13,12 @@ export const conventionalCommitsDetector: Detector = {
     const matches = subjects.filter((s) => PATTERN.test(s)).length;
     if (matches / subjects.length < THRESHOLD) return null;
     return {
-      conventions: ["Commits seguem Conventional Commits (`tipo(escopo): descrição`)."],
+      conventions: [
+        {
+          pt: "Commits seguem Conventional Commits (`tipo(escopo): descrição`).",
+          en: "Commits follow Conventional Commits (`type(scope): description`).",
+        },
+      ],
     };
   },
 };

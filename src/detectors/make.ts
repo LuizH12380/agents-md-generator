@@ -43,7 +43,10 @@ export const makeDetector: Detector = {
     return {
       commands,
       conventions: [
-        "O `Makefile` é a interface canônica: prefira `make <alvo>` aos comandos diretos.",
+        {
+          pt: "O `Makefile` é a interface canônica: prefira `make <alvo>` aos comandos diretos.",
+          en: "The `Makefile` is the canonical interface: prefer `make <target>` over direct commands.",
+        },
       ],
     };
   },

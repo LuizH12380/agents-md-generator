@@ -1,5 +1,5 @@
 import { basename, resolve } from "node:path";
-import type { Command, Detector } from "../types.js";
+import type { Command, Detector, Text } from "../types.js";
 
 const COMPOSE_FILES = ["compose.yaml", "compose.yml", "docker-compose.yml", "docker-compose.yaml"];
 
@@ -32,14 +32,16 @@ export const dockerDetector: Detector = {
 
     const parts = [dockerfile ? "Dockerfile" : null, composeFile ? "Compose" : null];
     const commands: Command[] = [];
-    const conventions: string[] = [];
+    const conventions: Text[] = [];
     if (composeFile) {
       commands.push({ label: "Executar", run: "docker compose up --build" });
       const services = composeServices(ctx.readText(composeFile) ?? "");
       if (services.length) {
-        conventions.push(
-          `Docker Compose define os serviços ${services.map((s) => `\`${s}\``).join(", ")}.`,
-        );
+        const list = services.map((s) => `\`${s}\``).join(", ");
+        conventions.push({
+          pt: `Docker Compose define os serviços ${list}.`,
+          en: `Docker Compose defines the services ${list}.`,
+        });
       }
     } else {
       const image = basename(resolve(ctx.root))

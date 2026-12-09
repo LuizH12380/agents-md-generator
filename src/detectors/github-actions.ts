@@ -8,7 +8,10 @@ export const githubActionsDetector: Detector = {
     const names = workflows.map((w) => `\`${w}\``).join(", ");
     return {
       conventions: [
-        `CI no GitHub Actions (${names}): rode os mesmos checks localmente antes do push.`,
+        {
+          pt: `CI no GitHub Actions (${names}): rode os mesmos checks localmente antes do push.`,
+          en: `CI on GitHub Actions (${names}): run the same checks locally before pushing.`,
+        },
       ],
     };
   },

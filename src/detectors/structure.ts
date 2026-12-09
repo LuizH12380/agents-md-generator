@@ -1,4 +1,4 @@
-import type { Detector } from "../types.js";
+import type { Detector, Localized } from "../types.js";
 
 const IGNORED = new Set([
   "node_modules",
@@ -13,25 +13,27 @@ const IGNORED = new Set([
   "tmp",
 ]);
 
-const DESCRIPTIONS: Record<string, string> = {
-  api: "definições de API",
-  app: "aplicação",
-  bin: "executáveis",
-  cmd: "pontos de entrada (binários)",
-  docs: "documentação",
-  examples: "exemplos",
-  internal: "pacotes internos",
-  lib: "código-fonte (biblioteca)",
-  migrations: "migrações de banco",
-  openspec: "specs e mudanças (OpenSpec)",
-  pkg: "pacotes reutilizáveis",
-  public: "arquivos estáticos",
-  scripts: "scripts auxiliares",
-  spec: "testes",
-  src: "código-fonte",
-  test: "testes",
-  tests: "testes",
-  __tests__: "testes",
+const TESTS: Localized = { pt: "testes", en: "tests" };
+
+const DESCRIPTIONS: Record<string, Localized> = {
+  api: { pt: "definições de API", en: "API definitions" },
+  app: { pt: "aplicação", en: "application" },
+  bin: { pt: "executáveis", en: "executables" },
+  cmd: { pt: "pontos de entrada (binários)", en: "entry points (binaries)" },
+  docs: { pt: "documentação", en: "documentation" },
+  examples: { pt: "exemplos", en: "examples" },
+  internal: { pt: "pacotes internos", en: "internal packages" },
+  lib: { pt: "código-fonte (biblioteca)", en: "source code (library)" },
+  migrations: { pt: "migrações de banco", en: "database migrations" },
+  openspec: { pt: "specs e mudanças (OpenSpec)", en: "specs and changes (OpenSpec)" },
+  pkg: { pt: "pacotes reutilizáveis", en: "reusable packages" },
+  public: { pt: "arquivos estáticos", en: "static files" },
+  scripts: { pt: "scripts auxiliares", en: "helper scripts" },
+  spec: TESTS,
+  src: { pt: "código-fonte", en: "source code" },
+  test: TESTS,
+  tests: TESTS,
+  __tests__: TESTS,
 };
 
 export const structureDetector: Detector = {

@@ -17,18 +17,27 @@ export interface Command {
   run: string;
 }
 
+/** Texto com prosa, nos idiomas suportados (ver ADR 0004). */
+export interface Localized {
+  pt: string;
+  en: string;
+}
+
+/** Texto neutro (ex.: `Rust (Cargo)`) ou localizado. */
+export type Text = string | Localized;
+
 export interface DirEntry {
   path: string;
-  description?: string;
+  description?: Text;
 }
 
 /** O que um detector encontrou. Todos os campos são opcionais. */
 export interface Finding {
   name?: string;
-  stack?: string[];
+  stack?: Text[];
   commands?: Command[];
   structure?: DirEntry[];
-  conventions?: string[];
+  conventions?: Text[];
 }
 
 export interface RepoContext {

@@ -1,4 +1,18 @@
-import type { CommandLabel } from "./types.js";
+import type { CommandLabel, Text } from "./types.js";
+
+/** Idiomas suportados no AGENTS.md gerado (ver ADR 0004). */
+export const LANGS = ["pt", "en"] as const;
+
+export type Lang = (typeof LANGS)[number];
+
+export function isLang(value: string): value is Lang {
+  return (LANGS as readonly string[]).includes(value);
+}
+
+/** Texto no idioma pedido; textos neutros (string) valem para todos. */
+export function localize(text: Text, lang: Lang): string {
+  return typeof text === "string" ? text : text[lang];
+}
 
 /** Ids estáveis dos rótulos de comando (usados no JSON do `check`; ver ADR 0003). */
 export const LABEL_IDS: Record<CommandLabel, string> = {

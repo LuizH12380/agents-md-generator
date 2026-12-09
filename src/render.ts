@@ -1,4 +1,5 @@
-import { COMMAND_LABELS, type Command, type DirEntry, type Finding } from "./types.js";
+import { localize } from "./i18n.js";
+import { COMMAND_LABELS, type Command, type DirEntry, type Finding, type Text } from "./types.js";
 
 /** Limites por seção: garantem o teto de ~60 linhas mesmo em repositórios grandes. */
 export const LIMITS = { stack: 5, structure: 8, conventions: 6 } as const;
@@ -33,11 +34,14 @@ function capped(lines: string[], limit: number, noun: string): string[] {
 
 export interface Aggregate {
   name: string;
-  stack: string[];
+  stack: Text[];
   commands: Command[];
   structure: DirEntry[];
-  conventions: string[];
+  conventions: Text[];
 }
+
+/** Chave de deduplicação independente do idioma de saída. */
+const textKey = (text: Text) => localize(text, "pt");
 
 /** Junta e deduplica os achados de todos os detectores, preservando a ordem. */
 export function aggregate(findings: Finding[], fallbackName: string): Aggregate {
@@ -45,7 +49,7 @@ export function aggregate(findings: Finding[], fallbackName: string): Aggregate 
     name: findings.find((f) => f.name)?.name ?? fallbackName,
     stack: unique(
       findings.flatMap((f) => f.stack ?? []),
-      (s) => s,
+      textKey,
     ),
     commands: unique(
       findings.flatMap((f) => f.commands ?? []),
@@ -57,7 +61,7 @@ export function aggregate(findings: Finding[], fallbackName: string): Aggregate 
     ),
     conventions: unique(
       findings.flatMap((f) => f.conventions ?? []),
-      (c) => c,
+      textKey,
     ),
   };
 }
@@ -71,7 +75,7 @@ export function render(findings: Finding[], fallbackName: string): string {
     section(
       "Stack",
       capped(
-        stack.map((s) => `- ${s}`),
+        stack.map((s) => `- ${localize(s, "pt")}`),
         LIMITS.stack,
         "itens",
       ),
@@ -81,7 +85,9 @@ export function render(findings: Finding[], fallbackName: string): string {
     section(
       "Estrutura",
       capped(
-        structure.map((d) => `- \`${d.path}/\`${d.description ? ` — ${d.description}` : ""}`),
+        structure.map(
+          (d) => `- \`${d.path}/\`${d.description ? ` — ${localize(d.description, "pt")}` : ""}`,
+        ),
         LIMITS.structure,
         "pastas",
       ),
@@ -90,7 +96,7 @@ export function render(findings: Finding[], fallbackName: string): string {
     section(
       "Convenções",
       capped(
-        conventions.map((c) => `- ${c}`),
+        conventions.map((c) => `- ${localize(c, "pt")}`),
         LIMITS.conventions,
         "convenções",
       ),

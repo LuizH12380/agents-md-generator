@@ -10,7 +10,10 @@ export const goDetector: Detector = {
     const golangci = [".golangci.yml", ".golangci.yaml", ".golangci.toml"].some((f) =>
       ctx.exists(f),
     );
-    const stack = `Go${version ? ` ${version}` : ""}${mod ? ` (módulo \`${mod}\`)` : ""}`;
+    const base = `Go${version ? ` ${version}` : ""}`;
+    const stack = mod
+      ? { pt: `${base} (módulo \`${mod}\`)`, en: `${base} (module \`${mod}\`)` }
+      : base;
     return {
       name: mod?.split("/").pop(),
       stack: [stack],

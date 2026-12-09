@@ -6,7 +6,10 @@ export const openspecDetector: Detector = {
     if (!ctx.isDir("openspec")) return null;
     return {
       conventions: [
-        "Mudanças de comportamento seguem OpenSpec: proposta e spec delta em `openspec/changes/` antes do código; specs vigentes em `openspec/specs/`.",
+        {
+          pt: "Mudanças de comportamento seguem OpenSpec: proposta e spec delta em `openspec/changes/` antes do código; specs vigentes em `openspec/specs/`.",
+          en: "Behavior changes follow OpenSpec: proposal and spec delta in `openspec/changes/` before the code; current specs in `openspec/specs/`.",
+        },
       ],
     };
   },
