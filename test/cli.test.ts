@@ -54,6 +54,14 @@ describe("agents-md suggest", () => {
     expect(io.out).toContain("agents-md suggest");
   });
 
+  it("avisa que --json e --strict só se aplicam ao check", () => {
+    const dir = tmpCopy("go-service");
+    const { io, streams } = capture();
+    expect(run(["suggest", dir, "--json", "--strict"], streams)).toBe(0);
+    expect(io.err).toContain("--json e --strict só se aplicam ao check");
+    expect(io.out).toContain("go test ./...");
+  });
+
   it("--write cria AGENTS.md quando não existe", () => {
     const dir = tmpCopy("go-service");
     const { streams } = capture();
@@ -165,6 +173,35 @@ describe("agents-md check", () => {
     expect(run(["check", "./nao-existe-xyz", "--json"], streams)).toBe(2);
     expect(io.out).toBe("");
     expect(io.err).toMatch(/nao-existe-xyz/);
+  });
+
+  it("--strict falha quando só há avisos", () => {
+    const dir = tmpCopy("go-service");
+    run(["suggest", dir, "--write"], capture().streams);
+    expect(run(["check", dir], capture().streams)).toBe(0);
+    const { io, streams } = capture();
+    expect(run(["check", dir, "--strict"], streams)).toBe(1);
+    expect(io.out).toContain("--strict");
+    expect(io.out).toContain("TODO pendente");
+  });
+
+  it("--strict passa quando não há problemas nem avisos", () => {
+    const dir = tmpCopy("go-service");
+    run(["suggest", dir, "--write"], capture().streams);
+    const path = join(dir, "AGENTS.md");
+    writeFileSync(path, readFileSync(path, "utf8").replace(/<!-- TODO:[^>]*-->/g, "- ok"));
+    const { io, streams } = capture();
+    expect(run(["check", dir, "--strict"], streams)).toBe(0);
+    expect(io.out).toContain("AGENTS.md em dia");
+  });
+
+  it("--strict com --json reflete o exit code no JSON", () => {
+    const dir = tmpCopy("go-service");
+    run(["suggest", dir, "--write"], capture().streams);
+    const { io, streams } = capture();
+    expect(run(["check", dir, "--json", "--strict"], streams)).toBe(1);
+    const json = JSON.parse(io.out);
+    expect(json).toMatchObject({ status: "warnings", strict: true, exitCode: 1 });
   });
 
   it("--help menciona o check", () => {

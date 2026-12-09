@@ -123,6 +123,32 @@ describe("check", () => {
 });
 
 describe("formatReport", () => {
+  it("no modo estrito explica que os avisos falham", () => {
+    const text = formatReport(
+      {
+        problems: [],
+        warnings: [
+          {
+            kind: "todo",
+            severity: "warning",
+            message: 'TODO pendente em "Nunca faça"',
+            title: "Nunca faça",
+          },
+        ],
+      },
+      { strict: true },
+    );
+    expect(text).toBe(
+      [
+        "AGENTS.md com 1 aviso(s); no modo estrito (--strict) avisos também falham.",
+        "",
+        "Avisos:",
+        '  - TODO pendente em "Nunca faça"',
+        "",
+      ].join("\n"),
+    );
+  });
+
   it("resume quando está em dia", () => {
     const text = formatReport({ problems: [], warnings: [] });
     expect(text).toBe("AGENTS.md em dia: comandos e seções conferem com o repositório.\n");
@@ -208,6 +234,13 @@ describe("toJson", () => {
     const json = toJson({ problems: [], warnings: [] }, { target: ".", strict: false });
     expect(json.status).toBe("ok");
     expect(json.exitCode).toBe(0);
+  });
+
+  it("no modo estrito avisos também resultam em exitCode 1", () => {
+    const json = toJson(check(ctx, fresh), { target: ".", strict: true });
+    expect(json.status).toBe("warnings");
+    expect(json.strict).toBe(true);
+    expect(json.exitCode).toBe(1);
   });
 
   it("representa AGENTS.md ausente como problema missing-file", () => {
