@@ -176,10 +176,14 @@ export function check(
   return { problems, warnings };
 }
 
-export function formatReport(report: CheckReport): string {
+export function formatReport(report: CheckReport, opts: { strict?: boolean } = {}): string {
   const { problems, warnings } = report;
   const out: string[] = [];
-  if (problems.length === 0) {
+  if (problems.length === 0 && opts.strict && warnings.length > 0) {
+    out.push(
+      `AGENTS.md com ${warnings.length} aviso(s); no modo estrito (--strict) avisos também falham.`,
+    );
+  } else if (problems.length === 0) {
     out.push("AGENTS.md em dia: comandos e seções conferem com o repositório.");
   } else {
     out.push(
