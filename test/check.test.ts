@@ -21,9 +21,19 @@ describe("check", () => {
 
   it("avisa sobre TODOs pendentes sem transformá-los em problema", () => {
     const report = check(ctx, fresh);
-    expect(report.warnings.map((w) => w.message)).toEqual([
-      'TODO pendente em "Regras do domínio"',
-      'TODO pendente em "Nunca faça"',
+    expect(report.warnings).toEqual([
+      {
+        kind: "todo",
+        severity: "warning",
+        message: 'TODO pendente em "Regras do domínio"',
+        title: "Regras do domínio",
+      },
+      {
+        kind: "todo",
+        severity: "warning",
+        message: 'TODO pendente em "Nunca faça"',
+        title: "Nunca faça",
+      },
     ]);
   });
 
@@ -32,11 +42,17 @@ describe("check", () => {
     const report = check(ctx, stale);
     expect(report.problems).toContainEqual({
       kind: "missing-command",
+      severity: "problem",
       message: "comando ausente (Testes): `pnpm test`",
+      label: "test",
+      command: "pnpm test",
     });
     expect(report.problems).toContainEqual({
       kind: "stale-command",
+      severity: "problem",
       message: 'comando obsoleto em "Comandos": `npm test` (o repositório não usa `npm`)',
+      command: "npm test",
+      tool: "npm",
     });
   });
 
@@ -58,7 +74,13 @@ describe("check", () => {
   it("aponta seção com conteúdo detectável ausente", () => {
     const report = check(ctx, dropSection(fresh, "Estrutura"));
     expect(report.problems).toEqual([
-      { kind: "missing-section", message: 'seção ausente: "## Estrutura"' },
+      {
+        kind: "missing-section",
+        severity: "problem",
+        message: 'seção ausente: "## Estrutura"',
+        section: "structure",
+        title: "Estrutura",
+      },
     ]);
   });
 
@@ -80,14 +102,23 @@ describe("check", () => {
     expect(report.problems).toEqual([]);
     expect(report.warnings).toContainEqual({
       kind: "unmentioned-folder",
+      severity: "warning",
       message: "pasta não mencionada: `openspec/`",
+      path: "openspec",
     });
   });
 
   it("avisa quando o arquivo tem 60 linhas ou mais", () => {
     const long = `${fresh}${"\n- linha extra".repeat(40)}\n`;
     const report = check(ctx, long);
-    expect(kinds(report.warnings)).toContain("too-long");
+    const lines = long.trimEnd().split("\n").length;
+    expect(report.warnings).toContainEqual({
+      kind: "too-long",
+      severity: "warning",
+      message: `o arquivo tem ${lines} linhas (meta: menos de 60)`,
+      lines,
+      max: 60,
+    });
   });
 });
 
@@ -99,8 +130,23 @@ describe("formatReport", () => {
 
   it("lista problemas e avisos", () => {
     const text = formatReport({
-      problems: [{ kind: "missing-command", message: "comando ausente (Testes): `pnpm test`" }],
-      warnings: [{ kind: "todo", message: 'TODO pendente em "Nunca faça"' }],
+      problems: [
+        {
+          kind: "missing-command",
+          severity: "problem",
+          message: "comando ausente (Testes): `pnpm test`",
+          label: "test",
+          command: "pnpm test",
+        },
+      ],
+      warnings: [
+        {
+          kind: "todo",
+          severity: "warning",
+          message: 'TODO pendente em "Nunca faça"',
+          title: "Nunca faça",
+        },
+      ],
     });
     expect(text).toBe(
       [
