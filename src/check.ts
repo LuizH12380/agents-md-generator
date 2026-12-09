@@ -5,6 +5,7 @@ import { detectAll, repoName } from "./suggest.js";
 import type { Detector, RepoContext } from "./types.js";
 
 export type IssueKind =
+  | "missing-file"
   | "missing-command"
   | "stale-command"
   | "missing-section"
@@ -21,6 +22,7 @@ interface Base<K extends IssueKind, S extends "problem" | "warning"> {
 
 /** Cada tipo traz campos estruturados próprios, estáveis para integrações. */
 export type Issue =
+  | (Base<"missing-file", "problem"> & { path: string })
   | (Base<"missing-command", "problem"> & { label: string; command: string })
   | (Base<"stale-command", "problem"> & { command: string; tool: string })
   | (Base<"missing-section", "problem"> & { section: SectionId; title: string })
@@ -189,4 +191,72 @@ export function formatReport(report: CheckReport): string {
     out.push("", "Avisos:", ...warnings.map((w) => `  - ${w.message}`));
   }
   return `${out.join("\n")}\n`;
+}
+
+/** Versão do contrato JSON do `check`. Mudanças incompatíveis exigem incrementar (ADR 0003). */
+export const SCHEMA_VERSION = 1;
+
+export const AGENTS_FILE = "AGENTS.md";
+
+export type CheckStatus = "ok" | "warnings" | "outdated" | "missing";
+
+/** Contrato público do `check --json` (documentado em docs/check-json.md). */
+export interface CheckJson {
+  schemaVersion: typeof SCHEMA_VERSION;
+  target: string;
+  file: string;
+  status: CheckStatus;
+  strict: boolean;
+  exitCode: 0 | 1;
+  summary: { problems: number; warnings: number };
+  problems: Issue[];
+  warnings: Issue[];
+}
+
+export interface JsonOptions {
+  /** Caminho como informado na linha de comando. */
+  target: string;
+  strict: boolean;
+}
+
+/** Código de saída do `check`: problemas sempre falham; avisos só com `--strict`. */
+export function exitCode(report: CheckReport, strict: boolean): 0 | 1 {
+  if (report.problems.length > 0) return 1;
+  return strict && report.warnings.length > 0 ? 1 : 0;
+}
+
+/** Relatório de AGENTS.md ausente, para a saída JSON. */
+export function missingReport(): CheckReport {
+  return {
+    problems: [
+      {
+        kind: "missing-file",
+        severity: "problem",
+        message: `${AGENTS_FILE} não encontrado`,
+        path: AGENTS_FILE,
+      },
+    ],
+    warnings: [],
+  };
+}
+
+/** Monta o objeto do `check --json`; `null` significa AGENTS.md ausente. */
+export function toJson(report: CheckReport | null, opts: JsonOptions): CheckJson {
+  const effective = report ?? missingReport();
+  let status: CheckStatus;
+  if (report === null) status = "missing";
+  else if (report.problems.length > 0) status = "outdated";
+  else if (report.warnings.length > 0) status = "warnings";
+  else status = "ok";
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    target: opts.target,
+    file: AGENTS_FILE,
+    status,
+    strict: opts.strict,
+    exitCode: exitCode(effective, opts.strict),
+    summary: { problems: effective.problems.length, warnings: effective.warnings.length },
+    problems: effective.problems,
+    warnings: effective.warnings,
+  };
 }

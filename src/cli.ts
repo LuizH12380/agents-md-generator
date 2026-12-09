@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { check, formatReport } from "./check.js";
+import { check, formatReport, toJson } from "./check.js";
 import { createContext } from "./context.js";
 import { suggest } from "./suggest.js";
 
@@ -14,7 +14,7 @@ export const CLAUDE_MD = "@AGENTS.md\n";
 
 const USAGE = `Uso:
   agents-md suggest [caminho] [opções]
-  agents-md check [caminho]
+  agents-md check [caminho] [--json]
 
 suggest  imprime no stdout um AGENTS.md sugerido para o repositório em [caminho] (padrão: .).
 check    compara o AGENTS.md existente com a sugestão atual e aponta comandos e seções
@@ -24,6 +24,10 @@ Opções do suggest:
   --write    grava AGENTS.md na raiz do repositório (não sobrescreve)
   --force    com --write, sobrescreve arquivos existentes
   --claude   com --write, grava também um CLAUDE.md que só importa o AGENTS.md
+
+Opções do check:
+  --json     imprime o resultado como JSON estável (schemaVersion 1; ver docs/check-json.md)
+
   -h, --help     mostra esta ajuda
   -v, --version  mostra a versão
 `;
@@ -75,7 +79,7 @@ export function run(argv: string[], io: Streams): number {
     if (values.write || values.claude || values.force) {
       io.stderr("aviso: --write, --force e --claude não se aplicam ao check\n");
     }
-    return runCheck(root, target, io);
+    return runCheck(root, target, io, values.json);
   }
 
   const content = suggest(createContext(root));
@@ -103,10 +107,18 @@ export function run(argv: string[], io: Streams): number {
   return 0;
 }
 
-function runCheck(root: string, target: string, io: Streams): number {
+function runCheck(root: string, target: string, io: Streams, json: boolean): number {
   const existing = existsSync(join(root, "AGENTS.md"))
     ? readFileSync(join(root, "AGENTS.md"), "utf8")
     : null;
+  if (json) {
+    const result = toJson(existing === null ? null : check(createContext(root), existing), {
+      target,
+      strict: false,
+    });
+    io.stdout(`${JSON.stringify(result, null, 2)}\n`);
+    return result.exitCode;
+  }
   if (existing === null) {
     io.stderr(
       `erro: AGENTS.md não encontrado em ${root}; gere um com \`agents-md suggest ${target} --write\`.\n`,
@@ -128,6 +140,7 @@ function parse(argv: string[]) {
       write: { type: "boolean", default: false },
       force: { type: "boolean", default: false },
       claude: { type: "boolean", default: false },
+      json: { type: "boolean", default: false },
       help: { type: "boolean", short: "h", default: false },
       version: { type: "boolean", short: "v", default: false },
     },
