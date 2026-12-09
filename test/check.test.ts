@@ -257,3 +257,41 @@ describe("toJson", () => {
     ]);
   });
 });
+
+describe("check em AGENTS.md em inglês", () => {
+  const ctx = ctxFor("node-ts-app");
+  const fresh = suggest(ctx, { lang: "en" });
+
+  it("não acusa problemas na sugestão gerada com --lang en", () => {
+    const report = check(ctx, fresh);
+    expect(report.problems).toEqual([]);
+    expect(report.warnings.map((w) => w.message)).toEqual([
+      'TODO pendente em "Domain rules"',
+      'TODO pendente em "Never do"',
+    ]);
+  });
+
+  it("aponta seção ausente com o título em inglês e o id estável", () => {
+    const report = check(ctx, dropSection(fresh, "Structure"));
+    expect(report.problems).toEqual([
+      {
+        kind: "missing-section",
+        severity: "problem",
+        message: 'seção ausente: "## Structure"',
+        section: "structure",
+        title: "Structure",
+      },
+    ]);
+  });
+
+  it("aponta comando obsoleto dentro de ## Commands", () => {
+    const report = check(ctx, fresh.replaceAll("pnpm", "npm"));
+    expect(report.problems).toContainEqual({
+      kind: "stale-command",
+      severity: "problem",
+      message: 'comando obsoleto em "Commands": `npm test` (o repositório não usa `npm`)',
+      command: "npm test",
+      tool: "npm",
+    });
+  });
+});
